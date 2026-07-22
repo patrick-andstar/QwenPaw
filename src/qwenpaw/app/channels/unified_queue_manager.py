@@ -97,7 +97,7 @@ class UnifiedQueueManager:
         self._idle_timeout = idle_timeout
         self._cleanup_interval = cleanup_interval
 
-        # QueueKey → QueueState
+        # QueueKey ? QueueState
         self._queues: Dict[QueueKey, QueueState] = {}
 
         # Lock for thread-safe access to _queues dict
@@ -263,7 +263,12 @@ class UnifiedQueueManager:
         finally:
             # Remove from queues dict when consumer exits
             async with self._lock:
-                self._queues.pop(queue_key, None)
+                current_state = self._queues.get(queue_key)
+                if (
+                    current_state is not None
+                    and current_state.consumer_task is asyncio.current_task()
+                ):
+                    self._queues.pop(queue_key, None)
 
             logger.info(
                 f"Consumer stopped: channel={channel_id} "
